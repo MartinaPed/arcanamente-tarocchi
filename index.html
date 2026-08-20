@@ -1,0 +1,1245 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no"/>
+<title>ARCANAMENTE — Lettura dei Tarocchi</title>
+<meta name="description" content="Arcanamente N°01 — Il Matto. Lettura interattiva dei Tarocchi: carta singola, tre carte, croce celtica."/>
+<meta property="og:title" content="ARCANAMENTE — Lettura dei Tarocchi"/>
+<meta property="og:description" content="Scegli una carta. Lascia che l'ignoto parli."/>
+<script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone@7/babel.min.js"></script>
+<style>html,body{margin:0;padding:0;background:#1E4E5A;min-height:100%}</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+// Shim: stessa API di window.storage degli artifact Claude, ma su localStorage
+window.storage = {
+  get: async (k)=>{ const v = localStorage.getItem(k); if(v==null) throw new Error("not found"); return {key:k, value:v}; },
+  set: async (k,v)=>{ localStorage.setItem(k, v); return {key:k, value:v}; },
+};
+</script>
+<script type="text/babel" data-presets="react">
+const {useState, useEffect} = React;
+
+const C = {
+  nero:  "#0E0C16",
+  teal1: "#1E4E5A",
+  teal2: "#2D6B7A",
+  oro:   "#C9A84C",
+  oroL:  "#E8CF8A",
+  crema: "#FAF8F3",
+};
+
+// ─── SVG ILLUSTRATIONS (line-art, stroke-only) ───────────────────────────────
+const Illustrations = {
+  "0": () => (
+    <svg viewBox="0 0 80 100" fill="none" stroke={C.oro} strokeWidth="1.15" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="44" cy="14" r="4.5" fill={C.oro} fillOpacity=".18"/>
+      {[0,45,90,135,180,225,270,315].map((d,i)=>{const r=d*Math.PI/180;return <line key={i} x1={44+6*Math.cos(r)} y1={14+6*Math.sin(r)} x2={44+10*Math.cos(r)} y2={14+10*Math.sin(r)} strokeWidth=".6" opacity=".55"/>;})}
+      <circle cx="34" cy="25" r="6.5"/>
+      <path d="M34 31 Q25 42 29 54 Q31 63 25 70" fill={C.oro} fillOpacity=".07"/>
+      <path d="M34 31 Q43 42 38 54 Q37 63 43 70" fill="none"/>
+      <path d="M25 70 Q21 78 16 83"/>
+      <path d="M43 70 Q50 76 47 85"/>
+      <path d="M30 37 Q19 33 14 23"/>
+      <path d="M38 37 Q47 35 50 26 L54 28"/>
+      <path d="M50 26 L47 22 L53 21 Z" fill={C.oro} fillOpacity=".3"/>
+      <path d="M6 84 Q40 66 74 84" strokeDasharray="2 3" opacity=".55"/>
+      <path d="M13 90 Q40 83 67 90" strokeWidth=".6" opacity=".4"/>
+      <path d="M53 85 Q51 78 57 76 Q64 74 67 79 Q69 85 63 88 Q57 90 53 85Z"/>
+      <path d="M67 79 L72 76"/>
+      <path d="M54 87 Q50 90 46 89" strokeWidth=".9"/>
+      <circle cx="62" cy="80" r=".9" fill={C.oro} stroke="none"/>
+      <circle cx="13" cy="20" r="1.6" fill={C.oro} stroke="none" opacity=".7"/>
+    </svg>
+  ),
+  "I": () => (
+    <svg viewBox="0 0 80 100" fill="none" stroke={C.oro} strokeWidth="1.15" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M32 10 Q40 4 48 10 Q48 16 40 16 Q32 16 32 10Z" strokeWidth=".8" opacity=".7"/>
+      <circle cx="40" cy="24" r="7"/>
+      <path d="M40 31 Q30 40 33 52 Q35 62 40 68 Q45 62 47 52 Q50 40 40 31Z" fill={C.oro} fillOpacity=".08"/>
+      <path d="M33 38 Q24 34 22 26"/>
+      <path d="M47 38 Q57 33 60 20 L64 17"/>
+      <path d="M60 20 L57 15 L65 14 Z" fill={C.oro} fillOpacity=".3"/>
+      <path d="M20 74 L60 74 L60 84 L20 84 Z" fill={C.oro} fillOpacity=".05"/>
+      <circle cx="28" cy="79" r="3.2"/>
+      <path d="M36 76 L44 76 L44 82 L36 82 Z"/>
+      <path d="M50 79 L54 75 L58 79 L54 83 Z"/>
+      <path d="M27 96 Q40 90 53 96" strokeWidth=".6" opacity=".4"/>
+    </svg>
+  ),
+  "II": () => (
+    <svg viewBox="0 0 80 100" fill="none" stroke={C.oro} strokeWidth="1.15" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="40" cy="70" r="26" strokeWidth=".5" strokeDasharray="1.5 3" opacity=".4"/>
+      <path d="M14 30 L14 78" strokeWidth=".9" opacity=".7"/>
+      <path d="M66 30 L66 78" strokeWidth=".9" opacity=".7"/>
+      <path d="M11 30 L17 30 M11 78 L17 78 M63 30 L69 30 M63 78 L69 78" strokeWidth=".8"/>
+      <circle cx="40" cy="24" r="8"/>
+      <path d="M16 24 Q26 15 26 24 Q26 33 16 24" fill={C.oro} fillOpacity=".15"/>
+      <path d="M64 24 Q54 15 54 24 Q54 33 64 24" fill={C.oro} fillOpacity=".15"/>
+      <circle cx="40" cy="24" r="4" fill={C.oro} fillOpacity=".2"/>
+      <path d="M40 32 Q26 46 28 62 Q30 76 40 84 Q50 76 52 62 Q54 46 40 32Z" fill={C.oro} fillOpacity=".08"/>
+      <path d="M32 50 Q40 54 48 50" strokeWidth=".7" opacity=".6"/>
+      <path d="M32 60 Q40 64 48 60" strokeWidth=".7" opacity=".6"/>
+      <path d="M30 12 Q40 4 50 12" strokeWidth=".8"/>
+    </svg>
+  ),
+  "III": () => (
+    <svg viewBox="0 0 80 100" fill="none" stroke={C.oro} strokeWidth="1.15" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M18 40 L18 24 L28 33 L40 16 L52 33 L62 24 L62 40 Z" fill={C.oro} fillOpacity=".06"/>
+      <circle cx="40" cy="16" r="3.6" fill={C.oro} fillOpacity=".3"/>
+      <circle cx="28" cy="33" r="2.6" fill={C.oro} fillOpacity=".2"/>
+      <circle cx="52" cy="33" r="2.6" fill={C.oro} fillOpacity=".2"/>
+      <path d="M20 40 L60 40 L60 48 L20 48 Z" fill={C.oro} fillOpacity=".05"/>
+      <circle cx="40" cy="60" r="8"/>
+      <path d="M40 68 Q24 78 27 90 Q40 98 53 90 Q56 78 40 68Z" fill={C.oro} fillOpacity=".1"/>
+      <path d="M31 74 Q40 68 49 74"/>
+      <path d="M22 62 Q14 66 12 76" strokeWidth=".7" opacity=".6"/>
+      <path d="M58 62 Q66 66 68 76" strokeWidth=".7" opacity=".6"/>
+      <circle cx="12" cy="78" r="1.6" fill={C.oro} stroke="none" opacity=".5"/>
+      <circle cx="68" cy="78" r="1.6" fill={C.oro} stroke="none" opacity=".5"/>
+      <path d="M36 58 Q40 54 44 58" strokeWidth=".8"/>
+    </svg>
+  ),
+  "IV": () => (
+    <svg viewBox="0 0 80 100" fill="none" stroke={C.oro} strokeWidth="1.15" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M16 84 L22 66 L30 76 L40 60 L50 76 L58 66 L64 84" strokeWidth=".9" opacity=".6"/>
+      <rect x="20" y="16" width="40" height="54" rx="3"/>
+      <path d="M20 16 L14 10 M14 10 L18 8 M14 10 L14 15" strokeWidth=".8"/>
+      <path d="M60 16 L66 10 M66 10 L62 8 M66 10 L66 15" strokeWidth=".8"/>
+      <circle cx="24" cy="10" r="2.6" fill={C.oro} fillOpacity=".2"/>
+      <circle cx="56" cy="10" r="2.6" fill={C.oro} fillOpacity=".2"/>
+      <circle cx="40" cy="34" r="9" fill={C.oro} fillOpacity=".06"/>
+      <path d="M40 24 L40 44 M30 34 L50 34" strokeWidth="1.1"/>
+      <path d="M28 56 L52 56 M30 62 L50 62" strokeWidth=".8"/>
+      <path d="M20 70 L60 70" strokeWidth=".8"/>
+    </svg>
+  ),
+  "V": () => (
+    <svg viewBox="0 0 80 100" fill="none" stroke={C.oro} strokeWidth="1.15" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M28 14 L52 14 L48 22 L32 22 Z" fill={C.oro} fillOpacity=".12"/>
+      <circle cx="40" cy="10" r="3.4" fill={C.oro} fillOpacity=".3"/>
+      <circle cx="40" cy="30" r="7"/>
+      <path d="M40 37 Q26 48 29 62 Q32 74 40 80 Q48 74 51 62 Q54 48 40 37Z" fill={C.oro} fillOpacity=".07"/>
+      <path d="M50 46 Q60 44 62 34" strokeWidth=".8"/>
+      <path d="M30 46 Q20 44 18 34" strokeWidth=".8"/>
+      <path d="M30 90 Q40 82 50 90" strokeWidth=".9"/>
+      <path d="M25 96 Q40 86 55 96" strokeWidth=".6" opacity=".5"/>
+      <circle cx="26" cy="68" r="4"/>
+      <path d="M26 72 L26 85"/>
+      <path d="M20 81 L26 81 M20 85 L26 85"/>
+      <circle cx="54" cy="68" r="4"/>
+      <path d="M54 72 L54 85"/>
+      <path d="M54 81 L60 81 M54 85 L60 85"/>
+      <path d="M35 58 L45 58" strokeWidth=".7" opacity=".6"/>
+    </svg>
+  ),
+  "VI": () => (
+    <svg viewBox="0 0 80 100" fill="none" stroke={C.oro} strokeWidth="1.15" strokeLinecap="round" strokeLinejoin="round">
+      {[0,30,60,90,120,150,180].map((d,i)=>{const r=(d-90)*Math.PI/180;return <line key={i} x1={40+16*Math.cos(r)} y1={20+16*Math.sin(r)} x2={40+22*Math.cos(r)} y2={20+22*Math.sin(r)} strokeWidth=".6" opacity=".4"/>;})}
+      <circle cx="40" cy="12" r="4.2" fill={C.oro} fillOpacity=".25"/>
+      <path d="M40 17 Q32 15 28 22 Q26 30 32 34 Q40 38 40 30 Q40 38 48 34 Q54 30 52 22 Q48 15 40 17Z" fill={C.oro} fillOpacity=".12"/>
+      <circle cx="26" cy="54" r="7.5"/>
+      <path d="M26 61.5 Q17 70 19 82 Q22 90 26 92 Q30 90 33 82 Q35 70 26 61.5Z" fill={C.oro} fillOpacity=".07"/>
+      <path d="M19 70 Q12 66 10 58" strokeWidth=".8"/>
+      <circle cx="54" cy="54" r="7.5"/>
+      <path d="M54 61.5 Q45 70 47 82 Q50 90 54 92 Q58 90 61 82 Q63 70 54 61.5Z" fill={C.oro} fillOpacity=".07"/>
+      <path d="M61 70 Q68 66 70 58" strokeWidth=".8"/>
+      <path d="M33 46 Q40 42 47 46" strokeWidth=".8"/>
+    </svg>
+  ),
+  "VII": () => (
+    <svg viewBox="0 0 80 100" fill="none" stroke={C.oro} strokeWidth="1.15" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M22 16 L58 16 L58 8 L22 8 Z" strokeWidth=".8" opacity=".7"/>
+      <path d="M27 8 L27 3 M33 8 L33 2 M40 8 L40 1 M47 8 L47 2 M53 8 L53 3" strokeWidth=".8"/>
+      <path d="M22 16 Q22 46 28 50 L52 50 Q58 46 58 16 Z" fill={C.oro} fillOpacity=".06"/>
+      <circle cx="40" cy="26" r="6"/>
+      <path d="M32 34 L32 48 M48 34 L48 48" strokeWidth=".8"/>
+      <path d="M20 50 L60 50 L58 58 L22 58 Z" fill={C.oro} fillOpacity=".08"/>
+      <circle cx="26" cy="72" r="11"/>
+      <circle cx="26" cy="72" r="5" fill={C.oro} fillOpacity=".15"/>
+      <path d="M18 68 Q14 62 18 56" strokeWidth=".8"/>
+      <circle cx="54" cy="72" r="11"/>
+      <circle cx="54" cy="72" r="5" fill={C.oro} fillOpacity=".15"/>
+      <path d="M62 68 Q66 62 62 56" strokeWidth=".8"/>
+      <path d="M26 61 L26 58 M54 61 L54 58" strokeWidth=".9"/>
+    </svg>
+  ),
+  "VIII": () => (
+    <svg viewBox="0 0 80 100" fill="none" stroke={C.oro} strokeWidth="1.15" strokeLinecap="round" strokeLinejoin="round">
+      {[0,30,60,90,120,150,180,210].map((d,i)=>{const r=(d-90)*Math.PI/180;return <line key={i} x1={40+10*Math.cos(r)} y1={16+10*Math.sin(r)} x2={40+15*Math.cos(r)} y2={16+15*Math.sin(r)} strokeWidth=".6" opacity=".45"/>;})}
+      <path d="M32 10 Q40 4 48 10 Q40 8 32 10Z" fill={C.oro} fillOpacity=".3" strokeWidth=".6"/>
+      <path d="M40 22 Q22 30 22 46 Q22 62 40 68 Q58 62 58 46 Q58 30 40 22Z" fill={C.oro} fillOpacity=".07"/>
+      <circle cx="52" cy="46" r="16"/>
+      <circle cx="52" cy="46" r="9" fill={C.oro} fillOpacity=".1"/>
+      <circle cx="47" cy="42" r="2"/>
+      <circle cx="57" cy="42" r="2"/>
+      <path d="M46 52 Q52 57 58 52"/>
+      <path d="M38 30 Q28 24 22 14"/>
+      <path d="M40 40 Q30 38 26 46"/>
+      <path d="M24 84 Q22 76 30 74" strokeWidth=".8"/>
+      <path d="M56 84 Q58 76 50 74" strokeWidth=".8"/>
+      <path d="M30 74 Q40 80 50 74" strokeWidth=".8"/>
+    </svg>
+  ),
+  "IX": () => (
+    <svg viewBox="0 0 80 100" fill="none" stroke={C.oro} strokeWidth="1.15" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="38" cy="16" r="6.5"/>
+      <path d="M38 22.5 Q28 34 30 48 Q32 60 24 68" fill={C.oro} fillOpacity=".07"/>
+      <path d="M38 22.5 Q48 34 46 48 Q45 60 50 66" fill="none"/>
+      <path d="M24 68 Q20 74 24 80"/>
+      <path d="M50 66 Q56 62 60 50"/>
+      <rect x="55" y="48" width="13" height="19" rx="2"/>
+      <path d="M61.5 48 L61.5 42" strokeWidth=".9"/>
+      <circle cx="61.5" cy="57" r="4.4" fill={C.oro} fillOpacity=".22"/>
+      <path d="M52 82 L66 82" strokeWidth=".8"/>
+      <path d="M27 32 Q17 30 15 22" strokeWidth=".8"/>
+      <circle cx="19" cy="42" r="1.8" fill={C.oro} stroke="none" opacity=".5"/>
+      <circle cx="14" cy="60" r="1.4" fill={C.oro} stroke="none" opacity=".4"/>
+      <circle cx="22" cy="74" r="1.1" fill={C.oro} stroke="none" opacity=".35"/>
+      <path d="M8 90 Q40 80 72 90" strokeWidth=".5" strokeDasharray="1.5 3" opacity=".4"/>
+    </svg>
+  ),
+  "X": () => (
+    <svg viewBox="0 0 80 100" fill="none" stroke={C.oro} strokeWidth="1.15" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="40" cy="48" r="30" strokeWidth=".6" opacity=".4"/>
+      <circle cx="40" cy="48" r="20"/>
+      <circle cx="40" cy="48" r="7" fill={C.oro} fillOpacity=".12"/>
+      {[0,45,90,135,180,225,270,315].map((deg,i) => {
+        const r = deg * Math.PI/180;
+        return <line key={i} x1={40+7*Math.cos(r)} y1={48+7*Math.sin(r)} x2={40+20*Math.cos(r)} y2={48+20*Math.sin(r)}/>;
+      })}
+      <circle cx="40" cy="14" r="5" fill={C.oro} fillOpacity=".08"/>
+      <path d="M36 12 Q40 8 44 12 M37 16 L43 16" strokeWidth=".8"/>
+      <path d="M14 62 Q10 70 15 78" strokeWidth=".8"/>
+      <circle cx="15" cy="80" r="2.6" fill={C.oro} fillOpacity=".15"/>
+      <text x="40" y="27" textAnchor="middle" fontSize="6.5" fill={C.oro} stroke="none" fontFamily="serif">T</text>
+      <text x="61" y="51" textAnchor="middle" fontSize="6.5" fill={C.oro} stroke="none" fontFamily="serif">A</text>
+      <text x="40" y="75" textAnchor="middle" fontSize="6.5" fill={C.oro} stroke="none" fontFamily="serif">R</text>
+      <text x="19" y="51" textAnchor="middle" fontSize="6.5" fill={C.oro} stroke="none" fontFamily="serif">O</text>
+    </svg>
+  ),
+  "XI": () => (
+    <svg viewBox="0 0 80 100" fill="none" stroke={C.oro} strokeWidth="1.15" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M40 8 L34 18 L46 18 Z" fill={C.oro} fillOpacity=".2"/>
+      <path d="M40 18 L40 66" strokeWidth="1.2"/>
+      <path d="M22 30 L58 30" strokeWidth=".9"/>
+      <path d="M22 30 Q22 44 30 44 Q38 44 38 30" fill={C.oro} fillOpacity=".06"/>
+      <path d="M42 30 Q42 44 50 44 Q58 44 58 30" fill={C.oro} fillOpacity=".06"/>
+      <circle cx="30" cy="36" r="3.2"/>
+      <circle cx="50" cy="36" r="3.2"/>
+      <circle cx="40" cy="52" r="7"/>
+      <path d="M40 59 Q30 66 32 76 Q34 84 40 88 Q46 84 48 76 Q50 66 40 59Z" fill={C.oro} fillOpacity=".08"/>
+      <path d="M22 92 L58 92" strokeWidth=".9"/>
+      <path d="M26 86 L54 86" strokeWidth=".7" opacity=".6"/>
+    </svg>
+  ),
+  "XII": () => (
+    <svg viewBox="0 0 80 100" fill="none" stroke={C.oro} strokeWidth="1.15" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M14 10 L66 10" strokeWidth="1.1"/>
+      <path d="M14 10 L14 20 M66 10 L66 20 M40 10 L40 20" strokeWidth=".8"/>
+      <circle cx="40" cy="6" r="2.6" fill={C.oro} fillOpacity=".3"/>
+      <path d="M40 20 Q34 24 34 30" strokeWidth=".9"/>
+      <circle cx="40" cy="38" r="8"/>
+      <circle cx="40" cy="38" r="12" strokeWidth=".5" strokeDasharray="1.5 2" opacity=".45"/>
+      <path d="M40 46 Q26 50 24 58 Q26 50 40 46 Q54 50 56 58 Q54 50 40 46Z" fill={C.oro} fillOpacity=".1"/>
+      <path d="M40 46 L40 72"/>
+      <path d="M40 72 Q30 66 26 56" fill="none"/>
+      <path d="M40 72 Q50 66 54 56" fill="none"/>
+      <path d="M40 72 Q34 82 40 92 Q46 82 40 72Z" fill={C.oro} fillOpacity=".06"/>
+      <circle cx="30" cy="30" r="1.4" fill={C.oro} stroke="none" opacity=".5"/>
+      <circle cx="50" cy="30" r="1.4" fill={C.oro} stroke="none" opacity=".5"/>
+    </svg>
+  ),
+  "XIII": () => (
+    <svg viewBox="0 0 80 100" fill="none" stroke={C.oro} strokeWidth="1.15" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="24" cy="20" r="8"/>
+      <circle cx="20" cy="17" r="1.3" fill={C.oro} stroke="none"/>
+      <circle cx="27" cy="17" r="1.3" fill={C.oro} stroke="none"/>
+      <path d="M19 24 Q24 21 29 24" strokeWidth=".8"/>
+      <path d="M24 28 Q14 40 17 54 Q19 66 24 74" fill={C.oro} fillOpacity=".06"/>
+      <path d="M16 46 L34 46" strokeWidth=".9"/>
+      <path d="M12 16 Q9 32 18 42" strokeWidth=".9"/>
+      <path d="M12 16 Q26 6 40 18 Q26 26 18 42" fill={C.oro} fillOpacity=".05"/>
+      <path d="M12 16 L6 22" strokeWidth=".9"/>
+      <circle cx="56" cy="34" r="9"/>
+      <path d="M56 43 Q46 52 48 64 Q50 74 56 80" fill={C.oro} fillOpacity=".06"/>
+      <circle cx="56" cy="34" r="4.4" fill={C.oro} fillOpacity=".2"/>
+      <path d="M56 43 L56 62" strokeWidth=".9"/>
+      <path d="M49 50 Q56 55 63 50"/>
+      <path d="M14 88 Q40 82 66 88" strokeWidth=".5" strokeDasharray="1.5 3" opacity=".4"/>
+      <circle cx="16" cy="86" r="1.6" fill={C.oro} stroke="none" opacity=".5"/>
+      <circle cx="64" cy="84" r="1.6" fill={C.oro} stroke="none" opacity=".5"/>
+    </svg>
+  ),
+  "XIV": () => (
+    <svg viewBox="0 0 80 100" fill="none" stroke={C.oro} strokeWidth="1.15" strokeLinecap="round" strokeLinejoin="round">
+      {[0,30,60,90,120,150,180].map((d,i)=>{const r=(d-90)*Math.PI/180;return <line key={i} x1={40+9*Math.cos(r)} y1={16+9*Math.sin(r)} x2={40+14*Math.cos(r)} y2={16+14*Math.sin(r)} strokeWidth=".6" opacity=".45"/>;})}
+      <circle cx="40" cy="16" r="7"/>
+      <circle cx="40" cy="16" r="3.4" fill={C.oro} fillOpacity=".22"/>
+      <path d="M40 23 Q28 34 30 48 Q32 60 40 66 Q48 60 50 48 Q52 34 40 23Z" fill={C.oro} fillOpacity=".08"/>
+      <path d="M25 34 L35 42 M55 34 L45 42" strokeWidth=".9"/>
+      <path d="M14 46 L26 40 L26 62 Q14 62 14 54 Z" fill={C.oro} fillOpacity=".08"/>
+      <path d="M66 46 L54 40 L54 62 Q66 62 66 54 Z" fill={C.oro} fillOpacity=".08"/>
+      <path d="M28 52 Q40 44 52 52" strokeDasharray="1.5 2" strokeWidth=".8"/>
+      <path d="M26 84 Q40 74 54 84" strokeWidth=".7" opacity=".5"/>
+    </svg>
+  ),
+  "XV": () => (
+    <svg viewBox="0 0 80 100" fill="none" stroke={C.oro} strokeWidth="1.15" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="40" cy="26" r="10"/>
+      <path d="M30 18 L23 8 M23 8 L18 13 M23 8 L27 15" strokeWidth=".9"/>
+      <path d="M50 18 L57 8 M57 8 L62 13 M57 8 L53 15" strokeWidth=".9"/>
+      <path d="M33 24 Q40 20 47 24" strokeWidth=".8"/>
+      <circle cx="35" cy="25" r="1.3" fill={C.oro} stroke="none"/>
+      <circle cx="45" cy="25" r="1.3" fill={C.oro} stroke="none"/>
+      <path d="M40 36 Q24 44 26 58 Q28 70 40 76 Q52 70 54 58 Q56 44 40 36Z" fill={C.oro} fillOpacity=".08"/>
+      <path d="M24 66 L24 84 L36 84 L36 66" strokeWidth=".9"/>
+      <path d="M44 66 L44 84 L56 84 L56 66" strokeWidth=".9"/>
+      <circle cx="30" cy="66" r="4"/>
+      <circle cx="50" cy="66" r="4"/>
+      <path d="M18 34 Q10 30 13 22" strokeWidth=".8"/>
+      <path d="M62 34 Q70 30 67 22" strokeWidth=".8"/>
+    </svg>
+  ),
+  "XVI": () => (
+    <svg viewBox="0 0 80 100" fill="none" stroke={C.oro} strokeWidth="1.15" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="28" y="32" width="24" height="50" rx="1" fill={C.oro} fillOpacity=".04"/>
+      <path d="M28 32 L32 20 L40 25 L48 20 L52 32"/>
+      <rect x="36" y="20" width="8" height="12"/>
+      <path d="M33 20 Q28 14 32 8" strokeWidth=".8"/>
+      <path d="M47 20 Q52 14 48 8" strokeWidth=".8"/>
+      <rect x="32" y="42" width="6" height="9"/>
+      <rect x="42" y="42" width="6" height="9"/>
+      <rect x="36" y="64" width="8" height="10"/>
+      <path d="M52 26 L68 14 L59 32 L74 27 L56 48" stroke={C.oroL} strokeWidth="1.6" fill={C.oro} fillOpacity=".12"/>
+      <path d="M16 56 Q8 64 13 74" strokeWidth=".9"/>
+      <path d="M12 48 Q4 42 9 32" strokeWidth=".9"/>
+      <circle cx="18" cy="80" r="3.2" fill={C.oro} fillOpacity=".3"/>
+      <circle cx="62" cy="76" r="3.2" fill={C.oro} fillOpacity=".3"/>
+      <circle cx="10" cy="30" r="1.4" fill={C.oro} stroke="none" opacity=".5"/>
+    </svg>
+  ),
+  "XVII": () => (
+    <svg viewBox="0 0 80 100" fill="none" stroke={C.oro} strokeWidth="1.15" strokeLinecap="round" strokeLinejoin="round">
+      {[0,45,90,135,180,225,270,315].map((deg,i) => {
+        const r = deg * Math.PI/180;
+        return <line key={i} x1={40+7*Math.cos(r)} y1={20+7*Math.sin(r)} x2={40+18*Math.cos(r)} y2={20+18*Math.sin(r)}/>;
+      })}
+      <circle cx="40" cy="20" r="7" fill={C.oro} fillOpacity=".22"/>
+      {[[20,12],[58,15],[66,32],[13,34],[24,44],[54,46]].map(([x,y],i)=>(
+        <g key={i}>
+          {[0,72,144,216,288].map((d,j)=>{const r=d*Math.PI/180;return <line key={j} x1={x+1.5*Math.cos(r)} y1={y+1.5*Math.sin(r)} x2={x+3.2*Math.cos(r)} y2={y+3.2*Math.sin(r)} strokeWidth=".6"/>;})}
+        </g>
+      ))}
+      <circle cx="38" cy="50" r="5.5"/>
+      <path d="M38 55.5 Q28 60 26 70 Q25 79 30 85 Q38 89 46 85 Q51 79 50 70 Q48 60 38 55.5Z" fill={C.oro} fillOpacity=".08"/>
+      <path d="M33 58 Q21 56 17 65 Q21 67 19 73" strokeWidth=".9"/>
+      <path d="M43 58 Q55 56 59 65 Q55 67 57 73" strokeWidth=".9"/>
+      <path d="M17 78 Q27 83 35 90" strokeWidth=".7" opacity=".5"/>
+      <path d="M59 78 Q49 83 41 90" strokeWidth=".7" opacity=".5"/>
+    </svg>
+  ),
+  "XVIII": () => (
+    <svg viewBox="0 0 80 100" fill="none" stroke={C.oro} strokeWidth="1.15" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M38 8 Q58 16 58 34 Q58 52 38 58 Q49 47 49 34 Q49 21 38 8Z" fill={C.oro} fillOpacity=".14"/>
+      <circle cx="38" cy="33" r="17" strokeDasharray="1.5 3"/>
+      <circle cx="30" cy="28" r="1.2"/>
+      <circle cx="44" cy="28" r="1.2"/>
+      <path d="M32 40 Q38 44 44 40" strokeWidth=".8"/>
+      <circle cx="16" cy="14" r="1.3" fill={C.oro} stroke="none" opacity=".6"/>
+      <circle cx="60" cy="13" r="1" fill={C.oro} stroke="none" opacity=".5"/>
+      <path d="M20 68 L26 60 L34 64 L40 54 L46 64 L54 60 L60 68"/>
+      <path d="M8 76 Q20 68 28 74 Q36 80 40 74 Q44 68 52 74 Q60 80 72 76"/>
+      <path d="M8 84 Q20 76 28 82 Q36 88 40 82 Q44 76 52 82 Q60 88 72 84"/>
+      <path d="M22 74 Q19 64 25 58 Q29 54 25 48" strokeWidth=".8"/>
+      <path d="M58 74 Q61 64 55 58 Q51 54 55 48" strokeWidth=".8"/>
+    </svg>
+  ),
+  "XIX": () => (
+    <svg viewBox="0 0 80 100" fill="none" stroke={C.oro} strokeWidth="1.15" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="40" cy="36" r="17"/>
+      <circle cx="40" cy="36" r="10" fill={C.oro} fillOpacity=".14"/>
+      {[0,30,60,90,120,150,180,210,240,270,300,330].map((deg,i) => {
+        const r = deg * Math.PI/180;
+        const inner = i%2===0 ? 19 : 18;
+        const outer = i%2===0 ? 27 : 23;
+        return <line key={i} x1={40+inner*Math.cos(r)} y1={36+inner*Math.sin(r)} x2={40+outer*Math.cos(r)} y2={36+outer*Math.sin(r)}/>;
+      })}
+      <circle cx="34" cy="33" r="2.2"/>
+      <circle cx="46" cy="33" r="2.2"/>
+      <path d="M33 41 Q40 47 47 41"/>
+      <path d="M20 92 Q22 78 30 74 Q36 70 40 74 Q44 70 50 74 Q58 78 60 92" fill={C.oro} fillOpacity=".05"/>
+      <path d="M28 92 L28 78 M40 92 L40 82 M52 92 L52 78" strokeWidth=".8" opacity=".6"/>
+    </svg>
+  ),
+  "XX": () => (
+    <svg viewBox="0 0 80 100" fill="none" stroke={C.oro} strokeWidth="1.15" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="40" cy="13" r="7"/>
+      <path d="M33 13 Q24 6 19 13 Q16 20 21 27 Q28 22 32 24" fill={C.oro} fillOpacity=".06"/>
+      <path d="M47 13 Q56 6 61 13 Q64 20 59 27 Q52 22 48 24" fill={C.oro} fillOpacity=".06"/>
+      <path d="M40 20 Q34 26 34 32" strokeWidth=".9"/>
+      <path d="M40 32 Q28 38 30 50 Q32 60 40 65 Q48 60 50 50 Q52 38 40 32Z" fill={C.oro} fillOpacity=".07"/>
+      <path d="M50 38 L64 24 L73 28 L58 44"/>
+      <path d="M71 26 L69 33 L74 35" strokeWidth=".9"/>
+      {[0,25,-25].map((d,i)=>{const r=(d-40)*Math.PI/180;return <line key={i} x1={73+3*Math.cos(r)} y1={26+3*Math.sin(r)} x2={73+8*Math.cos(r)} y2={26+8*Math.sin(r)} strokeWidth=".7" opacity=".6"/>;})}
+      <path d="M20 74 L28 62 L36 70 L42 58 L50 70 L58 62 L64 74"/>
+      <path d="M20 74 L20 88 L64 88 L64 74"/>
+      <path d="M28 74 L28 88 M40 74 L40 88 M52 74 L52 88" strokeWidth=".8"/>
+    </svg>
+  ),
+  "XXI": () => (
+    <svg viewBox="0 0 80 100" fill="none" stroke={C.oro} strokeWidth="1.15" strokeLinecap="round" strokeLinejoin="round">
+      <ellipse cx="40" cy="50" rx="29" ry="37" strokeWidth=".9"/>
+      <ellipse cx="40" cy="50" rx="23" ry="31" strokeDasharray="1.5 3" opacity=".5"/>
+      <circle cx="40" cy="36" r="7.5"/>
+      <path d="M40 43.5 Q28 50 30 62 Q32 72 40 78 Q48 72 50 62 Q52 50 40 43.5Z" fill={C.oro} fillOpacity=".08"/>
+      <path d="M30 48 L20 40 M50 48 L60 40" strokeWidth=".9"/>
+      <path d="M32 68 Q26 76 30 84 M48 68 Q54 76 50 84" strokeWidth=".9"/>
+      <g>
+        <circle cx="13" cy="20" r="5.5"/>
+        <path d="M13 20 L9 14 M13 20 L17 14 M13 25 L13 15" strokeWidth=".8" opacity=".7"/>
+      </g>
+      <g>
+        <circle cx="67" cy="20" r="5.5"/>
+        <path d="M60 20 Q67 14 74 20" strokeWidth=".8" opacity=".7"/>
+        <path d="M62 22 L72 22" strokeWidth=".7" opacity=".6"/>
+      </g>
+      <g>
+        <circle cx="13" cy="82" r="5.5"/>
+        <path d="M8 84 Q13 76 18 84" strokeWidth=".8" opacity=".7"/>
+      </g>
+      <g>
+        <circle cx="67" cy="82" r="5.5"/>
+        <path d="M62 78 Q67 88 72 78" strokeWidth=".8" opacity=".7"/>
+      </g>
+    </svg>
+  ),
+
+};
+
+const CARDS = [
+  { number:"0",    name:"Il Matto",       subtitle:"Il Viandante",      meaning:"L'inizio di ogni viaggio vero è un salto nel vuoto. Non aspettare di essere pronto.", past:"Hai lasciato qualcosa senza guardarti indietro.", present:"Sei sulla soglia. Il passo è tuo.", future:"Un'avventura inattesa si apre davanti a te." },
+  { number:"I",    name:"Il Mago",        subtitle:"Il Maestro",        meaning:"Tutto ciò che ti serve esiste già dentro di te. È il momento di agire.", past:"Hai già dimostrato di sapere come fare.", present:"Hai gli strumenti. Usali adesso.", future:"La tua volontà manifesterà ciò che desideri." },
+  { number:"II",   name:"La Papessa",     subtitle:"La Soglia",         meaning:"Il silenzio sa più delle parole. Ascolta ciò che non viene detto.", past:"La risposta era nascosta, non assente.", present:"Fermati. Osserva. Non agire ancora.", future:"Una verità nascosta si rivelerà al momento giusto." },
+  { number:"III",  name:"L'Imperatrice",  subtitle:"La Fertile",        meaning:"Lascia fiorire senza fretta. La vita cresce secondo i propri ritmi.", past:"Hai seminato più di quanto tu ricordi.", present:"È il tempo della cura, non della conquista.", future:"Abbondanza e bellezza sono in arrivo." },
+  { number:"IV",   name:"L'Imperatore",   subtitle:"Il Fondamento",     meaning:"La struttura non è una gabbia — è la forma che dà libertà alla visione.", past:"Una guida forte ha plasmato chi sei.", present:"Costruisci basi solide prima di salire.", future:"La disciplina ora produce libertà domani." },
+  { number:"V",    name:"Il Papa",        subtitle:"Il Custode",        meaning:"La tradizione nasconde una saggezza che vale la pena di ascoltare almeno una volta.", past:"Qualcuno ti ha trasmesso qualcosa di prezioso.", present:"Cerca un maestro, o sii tu quello.", future:"Una guida spirituale entrerà nella tua vita." },
+  { number:"VI",   name:"Gli Amanti",     subtitle:"L'Unione",          meaning:"Una scelta autentica ti definirà più di mille compromessi messi insieme.", past:"Hai scelto con il cuore, non solo con la testa.", present:"Una decisione importante chiede la tua presenza piena.", future:"Un'unione profonda si avvicina." },
+  { number:"VII",  name:"Il Carro",       subtitle:"Il Moto",           meaning:"La vittoria appartiene a chi sa esattamente dove sta andando e non si ferma.", past:"Hai già superato ostacoli che sembravano invalicabili.", present:"Mantieni il controllo. Non cedere alle distrazioni.", future:"Il successo è vicino. Continua nella direzione scelta." },
+  { number:"VIII", name:"La Forza",       subtitle:"Il Dominio",        meaning:"La vera forza non urla. Si manifesta come dolcezza inesauribile.", past:"Hai affrontato paure che altri avrebbero evitato.", present:"La pazienza è la tua arma più potente ora.", future:"Vincerai con la grazia, non con la violenza." },
+  { number:"IX",   name:"L'Eremita",      subtitle:"La Solitudine",     meaning:"Smetti di cercare fuori. La risposta che vuoi è già dentro di te.", past:"Un periodo di isolamento ti ha trasformata.", present:"Ritira la tua energia. Rifletti in solitudine.", future:"La saggezza che cerchi verrà dall'interno." },
+  { number:"X",    name:"La Ruota",       subtitle:"Il Destino",        meaning:"I cicli girano sempre. Abbraccia il cambiamento invece di resistergli.", past:"La fortuna ha girato — in entrambe le direzioni.", present:"Sei nel mezzo di una svolta. Lasciala accadere.", future:"Un ciclo si chiude e uno nuovo inizia presto." },
+  { number:"XI",   name:"La Giustizia",   subtitle:"L'Equilibrio",      meaning:"La verità si farà strada. Con o senza il tuo permesso.", past:"Le conseguenze di scelte passate ti hanno raggiunto.", present:"Agisci con integrità. Ogni azione ha il suo peso.", future:"Ciò che è giusto si manifesterà al momento opportuno." },
+  { number:"XII",  name:"L'Appeso",       subtitle:"Il Sacrificio",     meaning:"Arrendersi non è perdere. È la forma più alta di intelligenza.", past:"Hai aspettato quando tutto ti spingeva ad agire.", present:"Fermati. Il sacrificio di oggi è il guadagno di domani.", future:"La resa apre una prospettiva completamente nuova." },
+  { number:"XIII", name:"La Morte",       subtitle:"La Trasformazione", meaning:"Ogni fine porta in sé il seme esatto di ciò che verrà.", past:"Qualcosa è finito e tu ne sei uscita trasformata.", present:"Un ciclo si chiude. Non aggrapparti a ciò che finisce.", future:"Una trasformazione profonda e necessaria è imminente." },
+  { number:"XIV",  name:"La Temperanza",  subtitle:"L'Alchimia",        meaning:"L'equilibrio non è immobilità. È una danza perpetua tra opposti.", past:"Hai trovato armonia dove c'era conflitto.", present:"Mescola gli opposti con pazienza. Non forzare.", future:"L'alchimia tra elementi diversi produrrà qualcosa di raro." },
+  { number:"XV",   name:"Il Diavolo",     subtitle:"Il Vincolo",        meaning:"Guarda cosa ti incatena davvero. La chiave l'hai avuta da sempre.", past:"Un'illusione ti ha tenuto prigioniera più a lungo del necessario.", present:"Riconosci la catena. Solo allora puoi spezzarla.", future:"La liberazione è possibile — ma richiede coraggio radicale." },
+  { number:"XVI",  name:"La Torre",       subtitle:"La Rottura",        meaning:"Ciò che crolla non meritava di restare.", past:"Una caduta improvvisa ha cambiato tutto.", present:"Lascia andare le strutture che non reggono più.", future:"Una rottura improvvisa aprirà spazio al nuovo." },
+  { number:"XVII", name:"La Stella",      subtitle:"La Speranza",       meaning:"Dopo ogni buio profondo, la luce trova sempre il modo di tornare.", past:"Hai attraversato la notte. Ora la vedi da fuori.", present:"Confida nel processo. La guarigione sta avvenendo.", future:"Un periodo di pace, speranza e rinnovamento si avvicina." },
+  { number:"XVIII",name:"La Luna",        subtitle:"L'Illusione",       meaning:"Non tutto è come appare. Fidati dell'istinto più profondo, non degli occhi.", past:"Qualcosa ti è stato nascosto — o ti sei nascosta qualcosa.", present:"Naviga nell'incertezza. Non tutto va illuminato.", future:"Una confusione si dissolverà, rivelando la verità." },
+  { number:"XIX",  name:"Il Sole",        subtitle:"La Luce",           meaning:"La gioia non è una ricompensa. È il tuo stato naturale. Torna ad essa.", past:"Hai vissuto un momento di pura, autentica felicità.", present:"Apri gli occhi alla chiarezza. La risposta è evidente.", future:"Un periodo luminoso di gioia e successo si avvicina." },
+  { number:"XX",   name:"Il Giudizio",    subtitle:"Il Risveglio",      meaning:"Stai aspettando un segnale per cambiare? Questo è il segnale.", past:"Una chiamata passata che non hai ancora del tutto risposto.", present:"È tempo di rispondere a ciò che ti chiama davvero.", future:"Un risveglio profondo trasformerà la tua direzione di vita." },
+  { number:"XXI",  name:"Il Mondo",       subtitle:"La Completezza",    meaning:"Il ciclo si chiude in bellezza. Sei esattamente dove dovevi essere.", past:"Hai completato qualcosa di importante. Riconoscilo.", present:"Celebra ciò che sei diventata. Non correre al prossimo.", future:"Un capitolo si conclude con pienezza e soddisfazione." },
+];
+
+const POSITIONS = [
+  { label:"Passato",  desc:"Ciò che ti ha portato qui" },
+  { label:"Presente", desc:"Dove sei adesso" },
+  { label:"Futuro",   desc:"Dove ti porta questa energia" },
+];
+
+const shuffle = a => { const b=[...a]; for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]];} return b; };
+
+// ─── MOTORE DI LETTURA LOCALE — combinazioni sempre diverse ──────────────────
+const pick = arr => arr[Math.floor(Math.random()*arr.length)];
+
+const OPENERS = [
+  (c)=>`C'è un filo che parte da ${c[0].name} e arriva fino a te, adesso.`,
+  (c)=>`Le carte non mentono: ${c[0].name} ha lasciato il segno.`,
+  (c)=>`Guarda indietro senza paura: ${c[0].name} era una tappa, non una prigione.`,
+  (c)=>`Tutto ciò che sei partito da lì — da ${c[0].name}.`,
+  (c)=>`${c[0].name} ti ha formato più di quanto credi.`,
+  (c)=>`Il passato parla con la voce di ${c[0].name}.`,
+];
+const MIDDLES = [
+  (c)=>`Oggi ${c[1].name} ti chiede presenza: ${c[1].present.toLowerCase()}`,
+  (c)=>`Il presente ha il volto di ${c[1].name} — ${c[1].present.toLowerCase()}`,
+  (c)=>`Ora sei nel territorio di ${c[1].name}. ${c[1].present}`,
+  (c)=>`${c[1].name} governa questo momento: ${c[1].present.toLowerCase()}`,
+  (c)=>`In questo istante ${c[1].name} ti attraversa. ${c[1].present}`,
+];
+const CLOSERS = [
+  (c)=>`E davanti a te, ${c[2].name} apre la strada: ${c[2].future.toLowerCase()}`,
+  (c)=>`Il futuro porta il sigillo di ${c[2].name}. ${c[2].future}`,
+  (c)=>`Ciò che viene ha il nome di ${c[2].name} — ${c[2].future.toLowerCase()}`,
+  (c)=>`${c[2].name} ti aspetta oltre la soglia. ${c[2].future}`,
+  (c)=>`Dove stai andando c'è ${c[2].name}: ${c[2].future.toLowerCase()}`,
+];
+const SEALS = [
+  "Il resto è nelle tue mani.",
+  "Le carte indicano, non comandano.",
+  "Questo è l'invito. La scelta resta tua.",
+  "Ascolta, poi cammina.",
+  "Niente è scritto — tutto è suggerito.",
+  "Il mazzo tace. Ora parla la tua vita.",
+];
+
+function composeReading(cards){
+  return `${pick(OPENERS)(cards)} ${pick(MIDDLES)(cards)} ${pick(CLOSERS)(cards)} ${pick(SEALS)}`;
+}
+
+function composeCelticReading(cards){
+  const c = cards;
+  const centri = [
+    `Al centro della croce, ${c[0].name} incontra la sfida di ${c[1].name}.`,
+    `Il cuore della lettura è chiaro: ${c[0].name}, attraversato da ${c[1].name}.`,
+    `${c[0].name} è il tuo presente; ${c[1].name} è ciò che lo mette alla prova.`,
+  ];
+  const percorsi = [
+    `Le radici affondano in ${c[2].name}, il passato parla con ${c[3].name}; sopra di te brilla ${c[4].name}, e il cammino porta verso ${c[5].name}.`,
+    `Da ${c[2].name} in profondità a ${c[4].name} in alto: tra ciò che è stato (${c[3].name}) e ciò che sarà presto (${c[5].name}), il movimento è già iniziato.`,
+    `${c[3].name} ti ha condotto qui, ${c[2].name} regge le fondamenta. ${c[4].name} mostra il potenziale, ${c[5].name} il primo passo.`,
+  ];
+  const colonne = [
+    `Dentro di te: ${c[6].name}. Intorno a te: ${c[7].name}. Tra speranza e timore si muove ${c[8].name} — e in cima alla colonna, ${c[9].name} attende come possibile compimento.`,
+    `Il tuo sguardo interiore è ${c[6].name}, mentre il mondo intorno riflette ${c[7].name}. ${c[8].name} custodisce ciò che temi e desideri insieme. L'esito possibile porta il nome di ${c[9].name}.`,
+    `${c[6].name} rivela come ti poni; ${c[7].name} ciò che ti circonda. ${c[8].name} è la soglia emotiva da attraversare, ${c[9].name} la promessa che la croce consegna.`,
+  ];
+  return `${pick(centri)} ${pick(percorsi)} ${pick(colonne)} ${pick(SEALS)}`;
+}
+
+
+// ─── ORNAMENTAL CARD BACK SVG ─────────────────────────────────────────────
+function CardBackFace({ w, h }) {
+  const cx = w/2, cy = h/2;
+  return (
+    <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} fill="none">
+      {/* outer border */}
+      <rect x="3" y="3" width={w-6} height={h-6} rx="4" stroke={C.oro} strokeWidth=".8" strokeOpacity=".5"/>
+      <rect x="6" y="6" width={w-12} height={h-12} rx="3" stroke={C.oro} strokeWidth=".4" strokeOpacity=".3"/>
+      {/* corner ornaments */}
+      {[[8,8],[w-8,8],[8,h-8],[w-8,h-8]].map(([x,y],i) => (
+        <g key={i}>
+          <circle cx={x} cy={y} r="3" stroke={C.oro} strokeWidth=".7" strokeOpacity=".6"/>
+          <circle cx={x} cy={y} r="1.2" fill={C.oro} fillOpacity=".4"/>
+        </g>
+      ))}
+      {/* central mandala */}
+      {[0,45,90,135,180,225,270,315].map((deg,i) => {
+        const r = deg*Math.PI/180;
+        return (
+          <g key={i}>
+            <line x1={cx+8*Math.cos(r)} y1={cy+8*Math.sin(r)} x2={cx+18*Math.cos(r)} y2={cy+18*Math.sin(r)} stroke={C.oro} strokeWidth=".7" strokeOpacity=".5"/>
+            <circle cx={cx+20*Math.cos(r)} cy={cy+20*Math.sin(r)} r="1.5" fill={C.oro} fillOpacity=".4"/>
+          </g>
+        );
+      })}
+      {[0,30,60,90,120,150,180,210,240,270,300,330].map((deg,i) => {
+        const r = deg*Math.PI/180;
+        return <line key={i} x1={cx+24*Math.cos(r)} y1={cy+24*Math.sin(r)} x2={cx+30*Math.cos(r)} y2={cy+30*Math.sin(r)} stroke={C.oro} strokeWidth=".5" strokeOpacity=".35"/>;
+      })}
+      <circle cx={cx} cy={cy} r="22" stroke={C.oro} strokeWidth=".5" strokeOpacity=".3" strokeDasharray="2 3"/>
+      <circle cx={cx} cy={cy} r="14" stroke={C.oro} strokeWidth=".7" strokeOpacity=".4"/>
+      <circle cx={cx} cy={cy} r="8" stroke={C.oro} strokeWidth=".8" strokeOpacity=".5"/>
+      <circle cx={cx} cy={cy} r="3" fill={C.oro} fillOpacity=".35"/>
+      {/* top & bottom decorative lines */}
+      <path d={`M${cx-18} 14 Q${cx} 10 ${cx+18} 14`} stroke={C.oro} strokeWidth=".6" strokeOpacity=".4"/>
+      <path d={`M${cx-18} ${h-14} Q${cx} ${h-10} ${cx+18} ${h-14}`} stroke={C.oro} strokeWidth=".6" strokeOpacity=".4"/>
+    </svg>
+  );
+}
+
+// ─── ORNAMENTAL CARD FRONT FRAME ─────────────────────────────────────────────
+function CardFrontFrame({ w, h, number, name, subtitle, active }) {
+  const Illus = Illustrations[number];
+  const iw = w - 16, ih = h - 52;
+  return (
+    <div style={{ width:w, height:h, background:C.nero, borderRadius:5, border:`1px solid ${active ? C.oro : "rgba(201,168,76,.35)"}`, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"space-between", padding:"6px 5px 6px", position:"relative", boxShadow: active ? `0 0 20px rgba(201,168,76,.4), 0 0 40px rgba(201,168,76,.12)` : "none", transition:"box-shadow .4s" }}>
+      {/* corner ornaments */}
+      {[[0,0,"4px 0 0 0"],[w-10,0,"0 4px 0 0"],[0,h-10,"0 0 0 4px"],[w-10,h-10,"0 0 4px 0"]].map(([x,y,br],i)=>(
+        <div key={i} style={{ position:"absolute", top:y===0?4:undefined, bottom:y!==0?4:undefined, left:x===0?4:undefined, right:x!==0?4:undefined, width:8, height:8, borderRadius:br, border:`1px solid ${active?C.oro:"rgba(201,168,76,.4)"}`, transition:"border-color .4s" }}/>
+      ))}
+      {/* number */}
+      <div style={{ color:`rgba(201,168,76,.6)`, fontSize:7, letterSpacing:2, fontFamily:"'Cinzel',serif", textAlign:"center" }}>{number}</div>
+      {/* illustration */}
+      <div style={{ width:iw, height:ih, display:"flex", alignItems:"center", justifyContent:"center" }}>
+        {Illus && <div style={{ width:"100%", height:"100%", opacity: active ? 1 : 0.7, transition:"opacity .4s" }}><Illus /></div>}
+      </div>
+      {/* bottom info */}
+      <div style={{ textAlign:"center", width:"100%" }}>
+        <div style={{ width:24, height:1, background:`rgba(201,168,76,.4)`, margin:"0 auto 3px" }}/>
+        <div style={{ color: active ? C.oro : C.oroL, fontSize:6.5, fontFamily:"'Cinzel',serif", fontWeight:600, letterSpacing:.5, lineHeight:1.3, transition:"color .4s" }}>{name}</div>
+        <div style={{ color:`rgba(250,248,243,.3)`, fontSize:5.5, fontStyle:"italic", fontFamily:"'EB Garamond',serif", marginTop:1 }}>{subtitle}</div>
+      </div>
+    </div>
+  );
+}
+
+// ─── CELESTIAL BACKGROUND DECORATIONS ────────────────────────────────────────
+function CelestialBg() {
+  return (
+    <svg style={{ position:"fixed", inset:0, width:"100%", height:"100%", pointerEvents:"none", zIndex:0, opacity:.35 }} viewBox="0 0 400 800" preserveAspectRatio="xMidYMid slice">
+      {/* large arcs top */}
+      <circle cx="200" cy="-40" r="160" stroke={C.oro} strokeWidth=".6" fill="none" strokeOpacity=".5"/>
+      <circle cx="200" cy="-40" r="210" stroke={C.oro} strokeWidth=".4" fill="none" strokeOpacity=".3"/>
+      <circle cx="200" cy="-40" r="260" stroke={C.oro} strokeWidth=".3" fill="none" strokeOpacity=".2"/>
+      {/* wavy arc lines */}
+      <path d="M0 180 Q100 140 200 170 Q300 200 400 160" stroke={C.oro} strokeWidth=".5" fill="none" strokeOpacity=".4"/>
+      <path d="M0 200 Q100 160 200 190 Q300 220 400 180" stroke={C.oro} strokeWidth=".3" fill="none" strokeOpacity=".25"/>
+      <path d="M0 580 Q100 540 200 570 Q300 600 400 560" stroke={C.oro} strokeWidth=".5" fill="none" strokeOpacity=".3"/>
+      {/* constellation dots */}
+      {[[30,80],[70,110],[120,70],[160,95],[200,75],[240,100],[290,65],[350,85],[20,300],[60,280],[110,310],[80,450],[340,350],[360,420],[40,620],[300,640],[380,700]].map(([x,y],i) => (
+        <circle key={i} cx={x} cy={y} r={i%3===0?1.5:1} fill={C.oro} fillOpacity={i%3===0?.7:.4}/>
+      ))}
+      {/* constellation lines */}
+      <line x1="30" y1="80" x2="70" y2="110" stroke={C.oro} strokeWidth=".3" strokeOpacity=".3"/>
+      <line x1="70" y1="110" x2="120" y2="70" stroke={C.oro} strokeWidth=".3" strokeOpacity=".3"/>
+      <line x1="160" y1="95" x2="200" y2="75" stroke={C.oro} strokeWidth=".3" strokeOpacity=".3"/>
+      <line x1="200" y1="75" x2="240" y2="100" stroke={C.oro} strokeWidth=".3" strokeOpacity=".3"/>
+      <line x1="240" y1="100" x2="290" y2="65" stroke={C.oro} strokeWidth=".3" strokeOpacity=".3"/>
+      {/* bottom arc */}
+      <circle cx="200" cy="840" r="180" stroke={C.oro} strokeWidth=".5" fill="none" strokeOpacity=".3"/>
+    </svg>
+  );
+}
+
+const CSS = `
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;0,900;1,400&family=EB+Garamond:ital,wght@0,400;1,400&family=Cinzel:wght@400;600;700&display=swap');
+*{box-sizing:border-box;margin:0;padding:0}
+
+.fc-wrap{perspective:900px;cursor:pointer;position:absolute;bottom:0;left:50%;transform-origin:bottom center}
+.fc-wrap:hover .fc-inner:not(.flipped){transform:translateY(-18px)!important}
+.fc-inner{position:relative;transform-style:preserve-3d;transition:transform .8s cubic-bezier(.23,1,.32,1)}
+.fc-inner.flipped{transform:rotateY(180deg)!important}
+.fc-face{position:absolute;inset:0;backface-visibility:hidden;border-radius:5px;overflow:hidden}
+.fc-back-wrap{background:${C.nero};border-radius:5px;}
+.fc-front{transform:rotateY(180deg);}
+
+.tc-wrap{perspective:800px;cursor:pointer}
+.tc-inner{position:relative;transform-style:preserve-3d;transition:transform .9s cubic-bezier(.23,1,.32,1)}
+.tc-inner.flipped{transform:rotateY(180deg)}
+.tc-face{position:absolute;inset:0;backface-visibility:hidden;border-radius:8px}
+.tc-back-wrap{background:${C.nero};border-radius:8px;}
+.tc-front{transform:rotateY(180deg);}
+.tc-wrap:hover .tc-inner:not(.flipped){transform:translateY(-8px)}
+
+.tab{background:none;border:none;border-bottom:2px solid transparent;cursor:pointer;font-family:'Cinzel',serif;
+  letter-spacing:3px;font-size:9px;text-transform:uppercase;padding:10px 22px;transition:all .3s;color:rgba(201,168,76,.4)}
+.tab.on{color:${C.oro};border-bottom-color:${C.oro}}
+.tab:hover:not(.on){color:rgba(201,168,76,.7)}
+
+.btn{background:none;border:1px solid rgba(201,168,76,.3);color:rgba(201,168,76,.55);
+  padding:9px 26px;font-family:'Cinzel',serif;font-size:9px;letter-spacing:3px;cursor:pointer;
+  text-transform:uppercase;transition:all .3s}
+.btn:hover{border-color:${C.oro};color:${C.oro};background:rgba(201,168,76,.05)}
+
+@keyframes shimmer{0%{background-position:-300% center}100%{background-position:300% center}}
+@keyframes floatP{0%{transform:translateY(0);opacity:.6}100%{transform:translateY(-70px);opacity:0}}
+@keyframes fadeUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+@keyframes pulse{0%,100%{opacity:.35}50%{opacity:.85}}
+@keyframes twinkle{0%,100%{opacity:.3}50%{opacity:.9}}
+
+.shimmer{background:linear-gradient(90deg,#7a5e1a,${C.oro},${C.oroL},${C.oro},#7a5e1a);background-size:300% auto;
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;animation:shimmer 4s linear infinite}
+.fade-up{animation:fadeUp .55s ease forwards}
+.pulse{animation:pulse 2.8s ease-in-out infinite}
+.divider{width:48px;height:1px;background:linear-gradient(90deg,transparent,rgba(201,168,76,.55),transparent);margin:0 auto}
+`;
+
+// ─── PANEL ────────────────────────────────────────────────────────────────────
+function Panel({ children, style }) {
+  return (
+    <div style={{ maxWidth:370, width:"100%", border:`1px solid rgba(201,168,76,.28)`, background:`rgba(14,12,22,.6)`, backdropFilter:"blur(4px)", padding:"24px 22px", textAlign:"center", position:"relative", ...style }}>
+      {[[8,8,null,null],[8,null,null,8],[null,8,8,null],[null,null,8,8]].map(([t,l,b,r],k)=>(
+        <div key={k} style={{ position:"absolute", width:4, height:4, background:C.oro, borderRadius:"50%", top:t, left:l, bottom:b, right:r, opacity:.5 }}/>
+      ))}
+      {children}
+    </div>
+  );
+}
+
+// ─── PAGE 1: FAN ─────────────────────────────────────────────────────────────
+function PageFan() {
+  const [deck,     setDeck]     = useState([]);
+  const [revealed, setRevealed] = useState(null);
+  const [loaded,   setLoaded]   = useState(false);
+
+  useEffect(() => { initDeck(); }, []);
+
+  const initDeck = async () => {
+    let order = null;
+    try { const r = await window.storage.get("arcana-deck-v4"); if(r) order=JSON.parse(r.value); } catch(_){}
+    if(!order||order.length!==22) order=shuffle(CARDS).map(c=>c.number);
+    setDeck(order); setLoaded(true);
+  };
+
+  const click = async (i) => {
+    if(revealed===i){setRevealed(null);return;}
+    setRevealed(i);
+    const others=CARDS.filter(c=>c.number!==deck[i]);
+    const next=others[Math.floor(Math.random()*others.length)];
+    const nd=[...deck]; nd[i]=next.number;
+    try{await window.storage.set("arcana-deck-v4",JSON.stringify(nd));}catch(_){}
+  };
+
+  const reset = async () => {
+    const fresh=shuffle(CARDS).map(c=>c.number);
+    setDeck(fresh); setRevealed(null);
+    try{await window.storage.set("arcana-deck-v4",JSON.stringify(fresh));}catch(_){}
+  };
+
+  const fanPos = i => {
+    const angle=-52+(104/21)*i;
+    const a=angle*Math.PI/180;
+    return {angle, x:Math.sin(a)*320*0.28, y:(1-Math.cos(a))*320*0.12};
+  };
+
+  const revCard = revealed!==null ? CARDS.find(c=>c.number===deck[revealed]) : null;
+  const W=72, H=Math.round(W*1.72);
+
+  return (
+    <div style={{display:"flex",flexDirection:"column",alignItems:"center",width:"100%"}}>
+      {loaded && (
+        <div style={{position:"relative",width:"100%",maxWidth:560,height:248,marginBottom:14}}>
+          {deck.map((num,i)=>{
+            const {angle,x,y}=fanPos(i);
+            const card=CARDS.find(c=>c.number===num);
+            const active=revealed===i;
+            return (
+              <div key={i} className="fc-wrap" onClick={()=>click(i)}
+                style={{transform:`translateX(calc(-50% + ${x}px)) translateY(${y}px) rotate(${angle}deg)`,zIndex:active?30:i,width:W,height:H}}>
+                <div className={`fc-inner ${active?"flipped":""}`} style={{width:W,height:H}}>
+                  <div className="fc-face fc-back-wrap"><CardBackFace w={W} h={H}/></div>
+                  <div className="fc-face fc-front"><CardFrontFrame w={W} h={H} number={card?.number} name={card?.name} subtitle={card?.subtitle} active={active}/></div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {revealed===null && loaded && (
+        <p className="pulse" style={{color:`rgba(201,168,76,.5)`,fontSize:9,letterSpacing:4,fontFamily:"'Cinzel',serif",textTransform:"uppercase",marginBottom:20,textAlign:"center"}}>
+          ↑ &nbsp; tocca una carta &nbsp; ↑
+        </p>
+      )}
+
+      {revCard && (
+        <Panel style={{marginBottom:22}}>
+          <div style={{color:`rgba(201,168,76,.35)`,fontSize:7.5,letterSpacing:5,fontFamily:"'Cinzel',serif",textTransform:"uppercase",marginBottom:8}}>La tua carta</div>
+          <div style={{width:48,height:48,margin:"0 auto 8px",opacity:.8}}>
+            {Illustrations[revCard.number] && React.createElement(Illustrations[revCard.number])}
+          </div>
+          <div style={{color:C.oro,fontSize:16,fontWeight:700,letterSpacing:3,fontFamily:"'Cinzel',serif",marginBottom:2}}>{revCard.name}</div>
+          <div style={{color:`rgba(232,207,138,.45)`,fontSize:9.5,letterSpacing:1.5,fontStyle:"italic",fontFamily:"'EB Garamond',serif",marginBottom:14}}>{revCard.number} — {revCard.subtitle}</div>
+          <div className="divider" style={{marginBottom:14}}/>
+          <p style={{color:C.crema,fontSize:15,fontStyle:"italic",lineHeight:1.8,fontFamily:"'EB Garamond',serif",opacity:.85}}>"{revCard.meaning}"</p>
+        </Panel>
+      )}
+
+      <button className="btn" onClick={reset}>✦ &nbsp; nuova lettura &nbsp; ✦</button>
+    </div>
+  );
+}
+
+// ─── PAGE 2: THREE CARDS — la mano pesca dal mazzo ──────────────────────────
+function HandSvg({ w=64, h=88 }) {
+  // Mano line-art stile tarocchi che regge la carta dal basso
+  return (
+    <svg width={w} height={h} viewBox="0 0 64 88" fill="none" stroke={C.oro} strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
+      {/* polso */}
+      <path d="M22 88 L22 66 Q22 60 26 56"/>
+      <path d="M46 88 L46 68 Q46 62 42 58"/>
+      {/* palmo */}
+      <path d="M26 56 Q34 50 42 58"/>
+      {/* dita che stringono il bordo della carta */}
+      <path d="M26 56 Q24 44 27 36 Q29 30 31 36 L31 50"/>
+      <path d="M33 50 L33 30 Q34 24 37 30 L37 49"/>
+      <path d="M39 49 L39 32 Q40 26 43 32 L43 52"/>
+      <path d="M45 54 Q46 42 48 38 Q50 34 51 40 L49 56"/>
+      {/* pollice */}
+      <path d="M26 60 Q18 56 16 48 Q15 44 19 46 Q24 49 28 52"/>
+      {/* dettaglio manica */}
+      <path d="M18 82 Q34 76 50 82" strokeWidth="1" strokeOpacity=".6"/>
+      <circle cx="34" cy="85" r="1.5" fill={C.oro} fillOpacity=".5"/>
+    </svg>
+  );
+}
+
+function PageThree() {
+  const CW=92, CH=Math.round(CW*1.72), GAP=16;
+  const CONT_W = 3*CW + 2*GAP;
+  const SLOT_LABEL_H = 18;
+  const SLOT_Y = SLOT_LABEL_H;
+  const TEXT_H = 74;
+  const DECK_Y = SLOT_Y + CH + TEXT_H + 24;
+  const CONT_H = DECK_Y + CH + 20;
+  const DECK_X = (CONT_W - CW) / 2;
+
+  const [slots,   setSlots]   = useState([null,null,null]);   // card numbers
+  const [flipped, setFlipped] = useState([false,false,false]);
+  const [deckRest, setDeckRest] = useState([]);               // remaining shuffled numbers
+  const [phase,   setPhase]   = useState("idle");             // idle | flying | retreat
+  const [flyIdx,  setFlyIdx]  = useState(null);               // slot index being filled
+  const [flyPos,  setFlyPos]  = useState({x:0,y:0});          // current transform of flying card
+  const [reading, setReading] = useState(null);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(()=>{ deal(); },[]);
+
+  const deal = () => {
+    setDeckRest(shuffle(CARDS).map(c=>c.number));
+    setSlots([null,null,null]);
+    setFlipped([false,false,false]);
+    setPhase("idle");
+    setFlyIdx(null);
+    setReading(null);
+  };
+
+  const slotX = i => i*(CW+GAP);
+
+  const drawCard = () => {
+    if(phase!=="idle") return;
+    const nextSlot = slots.findIndex(s=>s===null);
+    if(nextSlot===-1) return;
+
+    const cardNum = deckRest[0];
+    setDeckRest(deckRest.slice(1));
+    setFlyIdx(nextSlot);
+    setFlyPos({x:DECK_X, y:DECK_Y});
+    setPhase("flying");
+
+    // dopo il mount, anima verso lo slot
+    setTimeout(()=>{ setFlyPos({x:slotX(nextSlot), y:SLOT_Y}); }, 40);
+
+    // arrivo: deposita carta, la mano si ritira
+    setTimeout(()=>{
+      setSlots(s=>s.map((v,k)=>k===nextSlot?cardNum:v));
+      setPhase("retreat");
+    }, 1000);
+
+    // flip della carta appena depositata
+    setTimeout(()=>{
+      setPhase("idle");
+      setFlyIdx(null);
+      setFlipped(f=>{
+        const nf=f.map((v,k)=>k===nextSlot?true:v);
+        if(nf.every(Boolean)) {
+          const finalSlots = slots.map((v,k)=>k===nextSlot?cardNum:v);
+          generateReading(finalSlots);
+        }
+        return nf;
+      });
+    }, 1450);
+  };
+
+  const generateReading = async (nums) => {
+    setLoading(true);
+    const cards = nums.map(n=>CARDS.find(c=>c.number===n));
+    const styles = [
+      "Usa una metafora naturale (acqua, fuoco, radici, vento) come filo conduttore.",
+      "Inizia con una domanda retorica che solo la persona può rispondere.",
+      "Usa il tempo come filo conduttore: cosa è stato, cosa è, cosa sarà.",
+      "Parla di una soglia, un passaggio, un cambiamento di stato.",
+      "Evoca un viaggio interiore — chi eri, chi sei, chi stai diventando.",
+      "Usa l'immagine di una luce che cambia intensità attraverso le tre fasi.",
+      "Parla di un nodo che si scioglie, un vecchio peso che lascia spazio.",
+    ];
+    const style = styles[Math.floor(Math.random()*styles.length)];
+    const seed = Math.random().toString(36).slice(2,8);
+    const prompt = `Sei un lettore di tarocchi con voce poetica e arcana. [${seed}]
+
+Le tre carte estratte sono:
+— PASSATO: ${cards[0].name} (${cards[0].number}). Significato: "${cards[0].past}"
+— PRESENTE: ${cards[1].name} (${cards[1].number}). Significato: "${cards[1].present}"
+— FUTURO: ${cards[2].name} (${cards[2].number}). Significato: "${cards[2].future}"
+
+Scrivi una lettura combinata UNICA in italiano, massimo 75 parole.
+Stile: ${style}
+Regole: tono evocativo e arcano, parla direttamente alla persona (tu), collega esplicitamente le tre carte in un unico arco narrativo, nessuna introduzione, nessun titolo, solo il testo della lettura.`;
+    // Versione pubblica: motore di lettura interno (nessuna API esterna)
+    await new Promise(r=>setTimeout(r, 900 + Math.random()*700)); // suspense arcana
+    setReading(composeReading(cards));
+    setLoading(false);
+  };
+
+  const buildFallback = (cards) => {
+    const bridges = [
+      `Ciò che hai vissuto con ${cards[0].name} ha preparato il terreno per ${cards[1].name}. Ora ${cards[2].name} ti attende — non come destino, ma come invito.`,
+      `${cards[0].name} ha lasciato una traccia. ${cards[1].name} la sta trasformando. E ${cards[2].name} ti mostra dove porta quella trasformazione, se hai il coraggio di seguirla.`,
+      `Il percorso è chiaro: da ${cards[0].name} attraverso ${cards[1].name}, fino a ${cards[2].name}. Ogni tappa era necessaria. Ogni passo ti ha portato esattamente qui.`,
+      `Hai portato ${cards[0].name} fin troppo a lungo. ${cards[1].name} ti chiede di fermarti e guardare. ${cards[2].name} è la risposta che troverai nel silenzio.`,
+    ];
+    return bridges[Math.floor(Math.random()*bridges.length)];
+  };
+
+  const allFlipped = flipped.every(Boolean);
+  const deckEmpty  = slots.every(s=>s!==null);
+  const remaining  = 3 - slots.filter(s=>s!==null).length;
+
+  return (
+    <div style={{display:"flex",flexDirection:"column",alignItems:"center",width:"100%",paddingTop:4}}>
+      <p style={{color:`rgba(250,248,243,.38)`,fontSize:12,fontStyle:"italic",fontFamily:"'EB Garamond',serif",textAlign:"center",marginBottom:20,maxWidth:320,lineHeight:1.65}}>
+        Passato, presente, futuro.<br/>Tocca il mazzo: la mano pescherà per te.
+      </p>
+
+      <div style={{position:"relative",width:CONT_W,height:CONT_H,flexShrink:0,marginBottom:8}}>
+
+        {/* ── SLOTS ── */}
+        {POSITIONS.map((pos,i)=>{
+          const cardNum = slots[i];
+          const card = cardNum ? CARDS.find(c=>c.number===cardNum) : null;
+          const isF = flipped[i];
+          return (
+            <div key={i}>
+              {/* label */}
+              <div style={{position:"absolute",left:slotX(i),top:0,width:CW,textAlign:"center",color:i===1?C.oro:C.oroL,fontSize:7.5,letterSpacing:2,fontFamily:"'Cinzel',serif",textTransform:"uppercase"}}>{pos.label}</div>
+
+              {/* empty slot outline */}
+              {!card && (
+                <div style={{position:"absolute",left:slotX(i),top:SLOT_Y,width:CW,height:CH,border:`1px dashed rgba(201,168,76,.3)`,borderRadius:8,display:"flex",alignItems:"center",justifyContent:"center"}}>
+                  <span style={{color:`rgba(201,168,76,.25)`,fontSize:20}}>✦</span>
+                </div>
+              )}
+
+              {/* placed card */}
+              {card && (
+                <div style={{position:"absolute",left:slotX(i),top:SLOT_Y,width:CW,height:CH}}>
+                  <div className="tc-wrap" style={{width:CW,height:CH,cursor:"default"}}>
+                    <div className={`tc-inner ${isF?"flipped":""}`} style={{width:CW,height:CH}}>
+                      <div className="tc-face tc-back-wrap" style={{width:CW,height:CH}}><CardBackFace w={CW} h={CH}/></div>
+                      <div className="tc-face tc-front" style={{width:CW,height:CH}}>
+                        <CardFrontFrame w={CW} h={CH} number={card.number} name={card.name} subtitle={card.subtitle} active={isF}/>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* meaning text below */}
+              <div style={{position:"absolute",left:slotX(i),top:SLOT_Y+CH+8,width:CW,minHeight:TEXT_H,textAlign:"center"}}>
+                {isF && card && (
+                  <div className="fade-up">
+                    <div style={{width:24,height:1,background:`rgba(201,168,76,.3)`,margin:"0 auto 5px"}}/>
+                    <p style={{color:`rgba(250,248,243,.65)`,fontSize:9,fontStyle:"italic",lineHeight:1.5,fontFamily:"'EB Garamond',serif",wordBreak:"break-word"}}>
+                      {i===0&&card.past}{i===1&&card.present}{i===2&&card.future}
+                    </p>
+                  </div>
+                )}
+              </div>
+            </div>
+          );
+        })}
+
+        {/* ── DECK ── */}
+        {!deckEmpty && (
+          <div onClick={drawCard} style={{position:"absolute",left:DECK_X,top:DECK_Y,width:CW,height:CH,cursor:phase==="idle"?"pointer":"default"}}>
+            {/* stack effect */}
+            {[3,2,1].map(off=>(
+              <div key={off} style={{position:"absolute",left:off*2.5,top:-off*2.5,width:CW,height:CH,borderRadius:8,background:C.nero,border:`1px solid rgba(201,168,76,.2)`,opacity:.7}}/>
+            ))}
+            <div style={{position:"absolute",inset:0,borderRadius:8,overflow:"hidden",boxShadow: phase==="idle" ? `0 0 18px rgba(201,168,76,.2)` : "none",transition:"box-shadow .4s"}}>
+              <CardBackFace w={CW} h={CH}/>
+            </div>
+            {/* pulsing hint */}
+            {phase==="idle" && (
+              <div className="pulse" style={{position:"absolute",bottom:-24,left:0,right:0,textAlign:"center",color:`rgba(201,168,76,.55)`,fontSize:8,letterSpacing:3,fontFamily:"'Cinzel',serif",textTransform:"uppercase",whiteSpace:"nowrap"}}>
+                tocca il mazzo · {remaining} {remaining===1?"carta":"carte"}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ── FLYING CARD + HAND ── */}
+        {phase!=="idle" && flyIdx!==null && (
+          <div style={{
+            position:"absolute",
+            left:0, top:0,
+            width:CW, height:CH,
+            transform:`translate(${flyPos.x}px, ${flyPos.y}px)`,
+            transition:"transform .9s cubic-bezier(.4,.1,.3,1)",
+            zIndex:40,
+            pointerEvents:"none",
+            opacity: phase==="retreat" ? 0 : 1,
+          }}>
+            <div style={{borderRadius:8,overflow:"hidden",width:CW,height:CH,boxShadow:`0 8px 28px rgba(14,12,22,.6)`}}>
+              <CardBackFace w={CW} h={CH}/>
+            </div>
+            {/* hand gripping bottom of card */}
+            <div style={{
+              position:"absolute",
+              bottom:-58, left:"50%",
+              transform:"translateX(-50%)",
+              opacity: phase==="flying" ? 1 : 0,
+              transition:"opacity .4s",
+            }}>
+              <HandSvg/>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* ── COMBINED READING ── */}
+      {allFlipped && (
+        <Panel style={{marginBottom:24,marginTop:8}}>
+          <div style={{color:`rgba(201,168,76,.35)`,fontSize:7.5,letterSpacing:5,fontFamily:"'Cinzel',serif",textTransform:"uppercase",marginBottom:12}}>Lettura combinata</div>
+          <div className="divider" style={{marginBottom:16}}/>
+          {loading
+            ? <div className="pulse" style={{color:`rgba(201,168,76,.45)`,fontSize:10,letterSpacing:3,fontFamily:"'Cinzel',serif"}}>✦ &nbsp; le carte parlano &nbsp; ✦</div>
+            : <p style={{color:C.crema,fontSize:15,fontStyle:"italic",lineHeight:1.8,fontFamily:"'EB Garamond',serif",opacity:.85}}>"{reading}"</p>
+          }
+        </Panel>
+      )}
+
+      <button className="btn" onClick={deal}>✦ &nbsp; nuova estrazione &nbsp; ✦</button>
+    </div>
+  );
+}
+
+// ─── CELTIC CROSS POSITIONS ───────────────────────────────────────────────────
+const CELTIC_POS = [
+  { id:0, label:"Il Presente",      desc:"La situazione al centro",        col:1, row:1 },
+  { id:1, label:"La Sfida",         desc:"L'ostacolo da attraversare",     col:1, row:1, cross:true },
+  { id:2, label:"Il Fondamento",    desc:"Le radici profonde",             col:1, row:2 },
+  { id:3, label:"Il Passato",       desc:"Ciò che è già avvenuto",        col:0, row:1 },
+  { id:4, label:"Le Possibilità",   desc:"Il potenziale più alto",         col:1, row:0 },
+  { id:5, label:"Il Futuro",        desc:"Ciò che si avvicina presto",    col:2, row:1 },
+  { id:6, label:"Il Sé",            desc:"Il tuo atteggiamento interiore", col:3, row:3 },
+  { id:7, label:"L'Ambiente",       desc:"Le influenze esterne",           col:3, row:2 },
+  { id:8, label:"Speranze e Paure", desc:"Ciò che temi e desideri",       col:3, row:1 },
+  { id:9, label:"Il Risultato",     desc:"Il possibile esito finale",      col:3, row:0 },
+];
+
+// ─── PAGE 3: CROCE CELTICA ────────────────────────────────────────────────────
+function PageCeltic() {
+  const [draw,    setDraw]    = useState(null);
+  const [flipped, setFlipped] = useState(Array(10).fill(false));
+  const [active,  setActive]  = useState(null); // which card detail to show
+  const [reading, setReading] = useState(null);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(()=>{ deal(); },[]);
+
+  const deal = () => {
+    setDraw(shuffle(CARDS).slice(0,10).map(c=>c.number));
+    setFlipped(Array(10).fill(false));
+    setActive(null);
+    setReading(null);
+  };
+
+  const flip = async (i) => {
+    if(flipped[i]){ setActive(active===i?null:i); return; }
+    const next = flipped.map((v,k)=>k===i?true:v);
+    setFlipped(next);
+    setActive(i);
+    if(next.every(Boolean)&&draw) generateReading(draw);
+  };
+
+  const generateReading = async (nums) => {
+    setLoading(true);
+    const cards = nums.map((n,i)=>({ ...CARDS.find(c=>c.number===n), pos:CELTIC_POS[i] }));
+    const styles = [
+      "Usa il viaggio dell'eroe come metafora.",
+      "Parla di forze invisibili che si bilanciano.",
+      "Evoca un cambiamento di stagione interiore.",
+      "Inizia con l'immagine di un bivio nella nebbia.",
+      "Usa la metafora di un seme che diventa albero.",
+      "Parla di un velo che si solleva lentamente.",
+    ];
+    const style = styles[Math.floor(Math.random()*styles.length)];
+    const seed = Math.random().toString(36).slice(2,8);
+    const prompt = `Sei un veggente con voce arcana e poetica. [${seed}]
+
+Croce Celtica estratta:
+${cards.map(c=>`— ${c.pos.label}: ${c.name} (${c.number})`).join("\n")}
+
+Scrivi una lettura della Croce Celtica in italiano, max 120 parole.
+Stile: ${style}
+Struttura: prima menziona il centro (carte 1 e 2), poi il percorso (3,4,5,6), poi il futuro profondo (7,8,9,10).
+Tono: evocativo, arcano, parla direttamente alla persona (tu). Solo testo, niente titoli o elenchi.`;
+
+    // Versione pubblica: motore di lettura interno (nessuna API esterna)
+    await new Promise(r=>setTimeout(r, 1100 + Math.random()*800));
+    setReading(composeCelticReading(cards));
+    setLoading(false);
+  };
+
+  const buildFallback = (cards) => {
+    const c = cards;
+    const options = [
+      `Al centro: ${c[0].name} affronta ${c[1].name}. Dalle radici di ${c[2].name} e dal passato di ${c[3].name}, emerge il cammino verso ${c[5].name}. Il tuo mondo interiore — ${c[6].name} — incontra l'ambiente di ${c[7].name}. Tra ${c[8].name} e la promessa di ${c[9].name}, il filo è nelle tue mani.`,
+      `${c[0].name} e ${c[1].name} si fronteggiano al cuore della lettura. ${c[4].name} indica il potenziale; ${c[2].name} svela le radici. Il tempo scorre da ${c[3].name} verso ${c[5].name}. Nell'ombra: ${c[6].name}, ${c[7].name}, ${c[8].name}. E sopra tutto: ${c[9].name} come possibile esito.`,
+    ];
+    return options[Math.floor(Math.random()*options.length)];
+  };
+
+  // Card dimensions
+  const CW=58, CH=Math.round(CW*1.72);
+  const GAP=8;
+  const CELL=CW+GAP;
+
+  // Grid offset: cross uses cols 0-2, staff uses col 3 (with a gap)
+  const STAFF_X = 3*CELL+18; // extra gap between cross and staff
+
+  const getPos = (pos) => {
+    const x = pos.col<=2 ? pos.col*CELL : STAFF_X;
+    const y = pos.row * CELL;
+    return { x, y };
+  };
+
+  const CONTAINER_W = STAFF_X + CW;
+  const CONTAINER_H = 4*CELL - GAP;
+
+  const allFlipped = flipped.every(Boolean);
+  const activeCard = active!==null && draw ? CARDS.find(c=>c.number===draw[active]) : null;
+  const activePos  = active!==null ? CELTIC_POS[active] : null;
+
+  return (
+    <div style={{display:"flex",flexDirection:"column",alignItems:"center",width:"100%",paddingTop:4}}>
+      <p style={{color:`rgba(250,248,243,.38)`,fontSize:12,fontStyle:"italic",fontFamily:"'EB Garamond',serif",textAlign:"center",marginBottom:22,maxWidth:320,lineHeight:1.65}}>
+        Dieci carte. La mappa completa del tuo momento.<br/>Gira le carte una ad una.
+      </p>
+
+      {/* CROSS LAYOUT */}
+      {draw && (
+        <div style={{position:"relative",width:CONTAINER_W,height:CONTAINER_H,marginBottom:24,flexShrink:0}}>
+
+          {/* Staff connector line */}
+          <div style={{position:"absolute",left:3*CELL+4,top:0,width:1,height:CONTAINER_H,background:`rgba(201,168,76,.15)`}}/>
+
+          {CELTIC_POS.map((pos,i)=>{
+            const {x,y} = getPos(pos);
+            const card = CARDS.find(c=>c.number===draw[i]);
+            const isFlipped = flipped[i];
+            const isActive  = active===i;
+            const isCross   = !!pos.cross;
+
+            return (
+              <div key={i} style={{position:"absolute",left:x,top:y,zIndex:isActive?20:isCross?10:1}}>
+                {/* position number badge */}
+                <div style={{position:"absolute",top:-10,left:0,right:0,textAlign:"center",color:`rgba(201,168,76,.5)`,fontSize:7,fontFamily:"'Cinzel',serif",letterSpacing:1,zIndex:5}}>{i+1}</div>
+
+                <div className="tc-wrap" onClick={()=>flip(i)} style={{width:CW,height:CH,transform:isCross?"rotate(90deg)":"none"}}>
+                  <div className={`tc-inner ${isFlipped?"flipped":""}`} style={{width:CW,height:CH}}>
+                    <div className="tc-face tc-back-wrap" style={{width:CW,height:CH}}><CardBackFace w={CW} h={CH}/></div>
+                    <div className="tc-face tc-front" style={{width:CW,height:CH}}>
+                      <CardFrontFrame w={CW} h={CH} number={card?.number} name={card?.name} subtitle={card?.subtitle} active={isActive}/>
+                    </div>
+                  </div>
+                </div>
+
+                {/* position label below card */}
+                <div style={{position:"absolute",top:CH+12,left:"50%",transform:"translateX(-50%)",whiteSpace:"nowrap",color:isActive?C.oro:`rgba(201,168,76,.4)`,fontSize:6.5,fontFamily:"'Cinzel',serif",letterSpacing:1,textTransform:"uppercase",transition:"color .3s",textAlign:"center"}}>
+                  {pos.label}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* ACTIVE CARD DETAIL */}
+      {activeCard && (
+        <div className="fade-up" style={{maxWidth:340,width:"100%",border:`1px solid rgba(201,168,76,.25)`,background:`rgba(14,12,22,.6)`,backdropFilter:"blur(4px)",padding:"20px 20px",textAlign:"center",position:"relative",marginBottom:20}}>
+          {[[8,8,null,null],[8,null,null,8],[null,8,8,null],[null,null,8,8]].map(([t,l,b,r],k)=>(
+            <div key={k} style={{position:"absolute",width:4,height:4,background:C.oro,borderRadius:"50%",top:t,left:l,bottom:b,right:r,opacity:.45}}/>
+          ))}
+          <div style={{color:`rgba(201,168,76,.38)`,fontSize:7,letterSpacing:4,fontFamily:"'Cinzel',serif",textTransform:"uppercase",marginBottom:6}}>
+            Posizione {active+1} — {activePos?.label}
+          </div>
+          <div style={{color:`rgba(201,168,76,.3)`,fontSize:9,fontStyle:"italic",fontFamily:"'EB Garamond',serif",marginBottom:10}}>
+            {activePos?.desc}
+          </div>
+          <div style={{width:36,height:36,margin:"0 auto 8px",opacity:.75}}>
+            {Illustrations[activeCard.number] && React.createElement(Illustrations[activeCard.number])}
+          </div>
+          <div style={{color:C.oro,fontSize:14,fontWeight:700,letterSpacing:2.5,fontFamily:"'Cinzel',serif",marginBottom:2}}>{activeCard.name}</div>
+          <div style={{color:`rgba(232,207,138,.45)`,fontSize:9,letterSpacing:1.5,fontStyle:"italic",fontFamily:"'EB Garamond',serif",marginBottom:12}}>{activeCard.number} — {activeCard.subtitle}</div>
+          <div style={{width:48,height:1,background:`linear-gradient(90deg,transparent,rgba(201,168,76,.5),transparent)`,margin:"0 auto 12px"}}/>
+          <p style={{color:C.crema,fontSize:14,fontStyle:"italic",lineHeight:1.75,fontFamily:"'EB Garamond',serif",opacity:.82}}>"{activeCard.meaning}"</p>
+        </div>
+      )}
+
+      {/* COMBINED READING */}
+      {allFlipped && (
+        <Panel style={{marginBottom:24}}>
+          <div style={{color:`rgba(201,168,76,.35)`,fontSize:7.5,letterSpacing:5,fontFamily:"'Cinzel',serif",textTransform:"uppercase",marginBottom:12}}>Lettura della Croce</div>
+          <div className="divider" style={{marginBottom:16}}/>
+          {loading
+            ? <div className="pulse" style={{color:`rgba(201,168,76,.45)`,fontSize:10,letterSpacing:3,fontFamily:"'Cinzel',serif"}}>✦ &nbsp; la croce parla &nbsp; ✦</div>
+            : <p style={{color:C.crema,fontSize:14.5,fontStyle:"italic",lineHeight:1.8,fontFamily:"'EB Garamond',serif",opacity:.85}}>"{reading}"</p>
+          }
+        </Panel>
+      )}
+
+      <button className="btn" onClick={deal}>✦ &nbsp; nuova croce &nbsp; ✦</button>
+    </div>
+  );
+}
+
+// ─── ROOT ─────────────────────────────────────────────────────────────────────
+function App() {
+  const [tab, setTab] = useState("fan");
+  const particles = Array.from({length:14},(_,i)=>({
+    id:i, x:Math.random()*100, y:Math.random()*100,
+    sz:Math.random()*2+.5, dur:Math.random()*9+7, delay:Math.random()*6,
+    color: i%2===0 ? C.oro : C.oroL,
+  }));
+
+  return (
+    <div style={{minHeight:"100vh",background:C.teal1,display:"flex",flexDirection:"column",alignItems:"center",padding:"28px 16px 56px",fontFamily:"'Playfair Display','Times New Roman',serif",position:"relative",overflow:"hidden"}}>
+      <style>{CSS}</style>
+
+      {/* celestial svg background */}
+      <CelestialBg/>
+
+      {/* dark vignette */}
+      <div style={{position:"fixed",inset:0,background:`radial-gradient(ellipse at center, transparent 35%, rgba(14,12,22,.6) 100%)`,pointerEvents:"none",zIndex:0}}/>
+
+      {/* particles */}
+      {particles.map(p=>(
+        <div key={p.id} style={{position:"fixed",left:`${p.x}%`,top:`${p.y}%`,width:p.sz,height:p.sz,background:p.color,borderRadius:"50%",animation:`floatP ${p.dur}s ${p.delay}s ease-in infinite`,pointerEvents:"none",zIndex:1,opacity:.55}}/>
+      ))}
+
+      {/* corner ornaments */}
+      {[["1px 0 0 1px",16,null,16,null],["1px 1px 0 0",16,16,null,null],["0 0 1px 1px",null,null,16,16],["0 1px 1px 0",null,16,null,16]].map(([bw,tl,tr,bl,br],i)=>(
+        <div key={i} style={{position:"fixed",width:40,height:40,borderStyle:"solid",borderWidth:bw,borderColor:`rgba(201,168,76,.28)`,top:tl||"auto",right:tr||"auto",bottom:bl||"auto",left:br||"auto",zIndex:2}}/>
+      ))}
+
+      {/* ── HEADER ── */}
+      <header style={{textAlign:"center",marginBottom:22,position:"relative",zIndex:3}}>
+        <div style={{color:`rgba(201,168,76,.4)`,fontSize:8.5,letterSpacing:7,fontFamily:"'Cinzel',serif",marginBottom:10}}>✦ &nbsp; E S O T E R I C A &nbsp; ✦</div>
+        <h1 className="shimmer" style={{fontSize:28,fontWeight:900,letterSpacing:7,lineHeight:1,marginBottom:8,fontFamily:"'Cinzel',serif"}}>ARCANAMENTE</h1>
+        <div style={{width:80,height:1,background:`linear-gradient(90deg,transparent,${C.oro},transparent)`,margin:"0 auto 8px"}}/>
+        <div style={{color:`rgba(250,248,243,.3)`,fontSize:11,fontStyle:"italic",fontFamily:"'EB Garamond',serif",letterSpacing:1}}>N°01 — Il Matto</div>
+      </header>
+
+      {/* ── TABS ── */}
+      <div style={{display:"flex",borderBottom:`1px solid rgba(201,168,76,.18)`,marginBottom:26,position:"relative",zIndex:3}}>
+        <button className={`tab ${tab==="fan"?"on":""}`} onClick={()=>setTab("fan")}>Carta Singola</button>
+        <button className={`tab ${tab==="three"?"on":""}`} onClick={()=>setTab("three")}>Tre Carte</button>
+        <button className={`tab ${tab==="celtic"?"on":""}`} onClick={()=>setTab("celtic")}>Croce Celtica</button>
+      </div>
+
+      {/* ── CONTENT ── */}
+      <div style={{width:"100%",maxWidth:560,position:"relative",zIndex:3}}>
+        {tab==="fan" && <PageFan/>}
+        {tab==="three" && <PageThree/>}
+        {tab==="celtic" && <PageCeltic/>}
+      </div>
+
+      <div style={{position:"fixed",bottom:14,color:`rgba(201,168,76,.25)`,fontSize:7.5,letterSpacing:4,fontFamily:"'Cinzel',serif",textTransform:"uppercase",zIndex:3}}>
+        Arcanamente · Esoterica · N°01
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body>
+</html>
